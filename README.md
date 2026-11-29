@@ -2,7 +2,7 @@
 
 ## Visão geral
 
-Laboratório reproduzível para estudar comunicação entre cliente e servidor
+Laboratório reproduzível para comunicação entre cliente e servidor
 através de um gateway/firewall, em redes Docker isoladas. O ambiente base
 implementa HTTP, roteamento, filtragem de tráfego e captura de pacotes. TLS,
 autenticação e integridade serão documentados quando seus módulos forem
@@ -21,7 +21,8 @@ integrados.
 
 Se `docker info` retornar erro de permissão, use `sudo` nos comandos Docker ou
 configure o acesso do usuário ao daemon e abra uma nova sessão. A associação ao
-grupo `docker` concede privilégios equivalentes aos de administrador.
+grupo `docker` concede privilégios equivalentes aos de administrador. Pode ser
+necessário reiniciar o terminal ou máquina virtual para a incorporação ao grupo.
 
 Na primeira execução, o daemon precisa acessar os registries Docker e os
 repositórios de pacotes para baixar imagens e dependências. Em execução, os
@@ -79,7 +80,7 @@ nesses diretórios.
 
 ## Experimentos
 
-### Topologia, HTTP e firewall (Issue 1)
+### Topologia, HTTP e firewall
 
 Com o ambiente iniciado por `./scripts/up.sh`, faça uma requisição através do
 cliente:
