@@ -132,6 +132,26 @@ docker compose -f docker-compose.yaml logs server
 
 Procure no log `username=aluno&password=senha123`.
 
+### Captura e análise HTTP
+
+A captura oficial do Módulo 1 está em `evidencias/modulo1/http_claro.pcap`.
+Não sobrescreva nem renomeie esse arquivo: ele é a referência para a comparação
+HTTP × HTTPS. A captura automática do monitor grava em `captures/lab.pcap`.
+
+Para criar uma captura de reprodução sem tocar no arquivo oficial, inicie o
+ambiente e execute em um terminal:
+
+```sh
+docker compose -f docker-compose.yaml exec monitor \
+  tcpdump -i any -s 0 -U -w /captures/http_claro_reproducao.pcap 'tcp port 80'
+```
+
+Enquanto o comando captura, faça o GET e POST da seção anterior em outro
+terminal. Interrompa o tcpdump com `Ctrl+C`. Abra a captura oficial no Wireshark,
+use `http.request.method == POST` para localizar o formulário e selecione
+**Analyze → Follow → TCP Stream** para acompanhar a requisição e a resposta.
+As imagens e a análise da evidência estão em `evidencias/modulo1/`.
+
 ## Estrutura do repositório
 
 ```text
