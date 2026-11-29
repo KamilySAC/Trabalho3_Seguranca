@@ -12,6 +12,34 @@ mensagens de commit em inglês por padrão. Mantenha
 conteúdos somente quando houver uma necessidade específica de público ou de uma
 interface voltada ao usuário.
 
+## Mensagens de commit
+
+Use o formato Conventional Commits, escrevendo a mensagem em inglês:
+
+```text
+<type>(<scope>): <short imperative description>
+```
+
+O escopo é recomendado para identificar a área afetada, por exemplo `infra`,
+`network`, `app`, `docs` ou `tests`. Mantenha a descrição curta, use o
+imperativo e não termine com ponto. Tipos comuns:
+
+- `feat`: adiciona funcionalidade ou capacidade ao projeto.
+- `fix`: corrige um bug.
+- `docs`: altera somente documentação.
+- `refactor`: reorganiza código sem alterar comportamento.
+- `test`: adiciona ou modifica testes.
+- `chore`: manutenção que não se encaixa nos tipos anteriores.
+- `build`: altera dependências ou configuração de build.
+- `ci`: altera automações de integração contínua.
+
+Inclua a referência da issue no título ou no corpo do commit, sem fechá-la
+automaticamente antes de concluir seus critérios de aceite. Exemplo:
+
+```text
+feat(infra): add isolated network topology (#1)
+```
+
 ## Estilo Python e verificações estáticas
 
 - Use Python 3.12 ou mais recente.
