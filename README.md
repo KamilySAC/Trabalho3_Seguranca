@@ -37,9 +37,20 @@ em `captures/lab.pcap`.
 
 ## Requisitos
 
-- Docker Engine e Docker Compose v2.
-- Docker precisa permitir `NET_ADMIN` e `NET_RAW`.
-- Linux ou WSL2.
+- Docker Engine com suporte a containers Linux e Docker Compose v2.
+- Daemon Docker iniciado e acessível pelo usuário. Confirme com `docker info` e
+  `docker compose version` antes de iniciar.
+- Linux ou WSL2 usando o backend Linux do Docker.
+- O Docker precisa permitir `NET_ADMIN` no gateway e servidor, e `NET_RAW` no
+  cliente e monitor.
+
+Se `docker info` retornar erro de permissão, use `sudo` nos comandos Docker ou
+configure o acesso do usuário ao daemon e abra uma nova sessão. A associação ao
+grupo `docker` concede privilégios equivalentes aos de administrador.
+
+Na primeira compilação, o daemon precisa acessar os registries Docker e os
+repositórios de pacotes para baixar imagens e dependências. Isso não abre acesso
+externo aos containers em execução: as duas redes do laboratório são internas.
 
 ## Iniciar
 
@@ -59,7 +70,8 @@ docker compose -f docker-compose.yaml exec gateway nft list ruleset
 Verifique a captura com:
 
 ```sh
-tcpdump -nn -A -r captures/lab.pcap 'tcp port 80'
+docker compose -f docker-compose.yaml exec monitor \
+  tcpdump -nn -A -r /captures/lab.pcap 'tcp port 80'
 ```
 
 ## Encerrar
