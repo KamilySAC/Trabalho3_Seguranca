@@ -1,8 +1,11 @@
 FROM nginx:alpine
 
-RUN apk add --no-cache bash iproute2
+RUN apk add --no-cache bash iproute2 python3
 
 COPY scripts/server-entrypoint.sh /server-entrypoint.sh
+COPY nginx/default.conf /etc/nginx/conf.d/default.conf
+COPY nginx/index.html /usr/share/nginx/html/index.html
+COPY nginx/login_backend.py /app/login_backend.py
 RUN chmod +x /server-entrypoint.sh
 
 ENTRYPOINT ["/server-entrypoint.sh"]

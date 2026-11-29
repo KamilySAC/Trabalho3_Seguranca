@@ -3,9 +3,9 @@
 ## Visão geral
 
 Laboratório reproduzível para comunicação entre cliente e servidor
-através de um gateway/firewall, em redes Docker isoladas. O ambiente base
-implementa HTTP, roteamento, filtragem de tráfego e captura de pacotes. TLS,
-autenticação e integridade serão documentados quando seus módulos forem
+através de um gateway/firewall, em redes Docker isoladas. O ambiente demonstra
+HTTP em texto claro, roteamento, filtragem de tráfego e captura de pacotes.
+TLS e autenticação real serão documentados quando seus módulos forem
 integrados.
 
 ## Pré-requisitos
@@ -80,7 +80,7 @@ nesses diretórios.
 
 ## Experimentos
 
-### Topologia, HTTP e firewall
+### Topologia e firewall (Issue 1)
 
 Com o ambiente iniciado por `./scripts/up.sh`, faça uma requisição através do
 cliente:
@@ -109,8 +109,28 @@ docker compose -f docker-compose.yaml exec monitor \
   tcpdump -nn -A -r /captures/lab.pcap 'tcp port 80'
 ```
 
-Os módulos seguintes devem acrescentar aqui seus próprios comandos de
-experimento e verificações quando forem integrados.
+### Serviço HTTP em texto claro (Issue 3)
+
+O formulário usa somente credenciais fictícias. O envio HTTP não é criptografado;
+não use senhas reais neste experimento.
+
+Faça um GET da página inicial e um POST do formulário a partir do cliente:
+
+```sh
+docker compose -f docker-compose.yaml exec client curl -i http://server/
+docker compose -f docker-compose.yaml exec client curl -i \
+  -H 'Content-Type: application/x-www-form-urlencoded' \
+  --data 'username=aluno&password=senha123' http://server/login
+```
+
+O access log do Nginx inclui o corpo do POST para demonstrar que as credenciais
+fictícias podem ser lidas por um observador da rede:
+
+```sh
+docker compose -f docker-compose.yaml logs server
+```
+
+Procure no log `username=aluno&password=senha123`.
 
 ## Estrutura do repositório
 
@@ -119,6 +139,7 @@ experimento e verificações quando forem integrados.
 ├── docker-compose.yaml
 ├── docker/                 # Dockerfiles do servidor e ferramentas
 ├── docs/                   # Diagrama da topologia
+├── nginx/                  # Configuração, página e endpoint do módulo HTTP
 ├── scripts/                # Subida, parada, limpeza e rotas
 ├── tests/                  # Testes de integração
 ├── firewall.sh             # Regras nftables do gateway
