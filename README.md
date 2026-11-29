@@ -1,6 +1,6 @@
 # Ambiente de Rede com Políticas de Segurança
 
-Laboratório reproduzível para comparar HTTP e HTTPS, testar autenticação e
+Laboratório para comparar HTTP e HTTPS, testar autenticação e
 integridade HMAC, aplicar filtragem de tráfego e capturar pacotes. É uma
 demonstração didática: não use as credenciais, chaves ou certificados do
 laboratório em produção.
