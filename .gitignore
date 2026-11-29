@@ -1,4 +1,4 @@
-/certs/
+/certs/out/
 /captures/
 __pycache__/
 *.py[cod]

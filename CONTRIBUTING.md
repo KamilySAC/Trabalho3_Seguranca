@@ -40,46 +40,24 @@ automaticamente antes de concluir seus critérios de aceite. Exemplo:
 feat(infra): add isolated network topology (#1)
 ```
 
-## Estilo Python e verificações estáticas
+## Scripts de shell
 
-- Use Python 3.12 ou mais recente.
-- Use `snake_case` para funções, métodos e variáveis; `PascalCase` para classes
-  e `UPPER_SNAKE_CASE` para constantes de módulo.
-- Escreva docstrings para todos os módulos e funções ou métodos públicos. Use
-  inglês e descreva o propósito, os argumentos, os valores de retorno e as
-  exceções quando não forem evidentes.
-- Use [Ruff](https://docs.astral.sh/ruff/) para lint e formatação. A configuração
-  está em `pyproject.toml`; não desative regras sem uma justificativa clara.
-  Nomes exigidos por frameworks, como `do_GET` e `do_POST`, estão isentos da
-  verificação de nomenclatura de métodos em `app.py`.
-
-Instale o Ruff no ambiente de desenvolvimento e execute estas verificações na
-raiz do repositório:
-
-```sh
-python -m pip install ruff
-ruff check .
-ruff format --check .
-```
-
-Se a verificação indicar alterações, formate o código com `ruff format .` antes
-de enviar a contribuição.
+Use Bash nos scripts, com `#!/usr/bin/env bash` e `set -euo pipefail`.
+Mantenha nomes de arquivos, diretórios e variáveis em minúsculas, separados por
+`_` ou `-`.
 
 ## Testes
 
-Adicione ou atualize testes quando houver mudanças de comportamento. A suíte de
-integração verifica HTTP, HTTPS, autenticação, HMAC, validação TLS e regras do
-firewall. Execute-a no container cliente após gerar os certificados locais:
+Adicione ou atualize testes quando houver mudanças de comportamento. A suíte
+atual verifica o acesso HTTP do cliente ao servidor e o isolamento da internet:
 
 ```sh
-sh ./scripts/generate-certs.sh
-docker compose up --build -d
-docker compose exec client python3 /app/tests/integration.py
-docker compose down
+docker compose -f docker-compose.yaml up --build -d
+docker compose -f docker-compose.yaml exec client python3 /app/tests/integration.py
+docker compose -f docker-compose.yaml down
 ```
 
-Não inclua no commit certificados gerados, capturas de pacotes ou outros
-artefatos locais.
+Não inclua no commit capturas de pacotes ou outros artefatos locais.
 
 ## Estrutura do repositório
 
@@ -88,22 +66,12 @@ estrutura prevista é:
 
 ```text
 .
-├── app.py                  # Aplicação HTTP/HTTPS e serviço de auditoria
-├── firewall.sh             # Firewall do gateway e inicialização de processos
-├── compose.yaml            # Serviços e redes isoladas do laboratório
-├── Dockerfile              # Imagem da aplicação HTTP/HTTPS
-├── Dockerfile.tools        # Imagem de cliente, gateway e monitor
-├── pyproject.toml          # Configuração das ferramentas Python
-├── README.md               # Visão geral e instruções de uso
-├── CONTRIBUTING.md         # Convenções para contribuições
-├── scripts/                # Scripts de certificados e manutenção
+├── docker-compose.yaml      # Serviços e redes isoladas do laboratório
+├── docker/                 # Dockerfiles dos containers
+├── firewall.sh             # Firewall e inicialização do gateway
+├── scripts/                # Rotas e scripts de inicialização
 ├── tests/                  # Testes automatizados
-└── docs/                   # Topologia, notas e relatórios
+├── docs/                   # Diagrama da topologia
+├── README.md               # Visão geral e instruções de uso
+└── CONTRIBUTING.md         # Convenções para contribuições
 ```
-
-Mantenha o código da aplicação na raiz enquanto ela for um único serviço
-pequeno. Se crescer e passar a ter vários módulos, mova a implementação para um
-pacote próprio (por exemplo, `src/`) e atualize em conjunto a imagem Docker e
-os testes. Coloque automações reutilizáveis em `scripts/`, testes em `tests/` e
-documentação complementar em `docs/`; não crie diretórios sem uma necessidade
-concreta.

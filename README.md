@@ -1,9 +1,7 @@
-# Ambiente de Rede com Políticas de Segurança
+# Ambiente de Rede Isolada
 
-Laboratório para comparar HTTP e HTTPS, testar autenticação e
-integridade HMAC, aplicar filtragem de tráfego e capturar pacotes. É uma
-demonstração didática: não use as credenciais, chaves ou certificados do
-laboratório em produção.
+Laboratório com cliente, servidor HTTP, gateway/firewall e monitor. TLS,
+autenticação e integridade ficam nas respectivas issues seguintes.
 
 Consulte [CONTRIBUTING.md](CONTRIBUTING.md) para as convenções do repositório.
 
@@ -16,115 +14,58 @@ Versão vetorial: [topologia.svg](docs/topologia.svg).
 ```text
 10.10.1.0/24 (lan_clientes, internal)             10.10.2.0/24 (dmz, internal)
 
-  client .10 ──┐                                   ┌── server .10
-               └── gateway .254/.254 ─────────────┘   HTTP :80 / HTTPS :443
-                    nftables, roteamento                serviço de auditoria :9000
-                    monitor (tcpdump no namespace do gateway)
+  cliente .10 ──┐                                  ┌── servidor .10
+                 └── gateway .254/.254 ────────────┘   HTTP :80
+                      nftables, roteamento
+                      monitor (tcpdump no namespace do gateway)
 ```
 
 | Serviço | Função | Rede / endereço |
 | --- | --- | --- |
-| `client` | Cliente de testes com curl, OpenSSL, nmap e netcat | `lan_clientes`, `10.10.1.10` |
-| `gateway` | Roteamento entre redes e firewall nftables | `lan_clientes`, `10.10.1.254`; `dmz`, `10.10.2.254` |
-| `server` | Aplicação HTTP/HTTPS e serviço de auditoria | `dmz`, `10.10.2.10` |
-| `monitor` | Captura do tráfego que atravessa o gateway | Namespace de rede do `gateway` |
+| `cliente` | Cliente de testes com curl e Linux | `lan_clientes`, `10.10.1.10` |
+| `gateway` | Roteamento, IP forwarding e firewall nftables | `lan_clientes`, `10.10.1.254`; `dmz`, `10.10.2.254` |
+| `servidor` | Servidor HTTP Nginx | `dmz`, `10.10.2.10` |
+| `monitor` | Captura de tráfego com tcpdump | Namespace de rede do `gateway` |
 
 As duas redes bridge são `internal: true`, sem rota de saída para redes externas.
-O cliente e o servidor instalam rotas estáticas pelo gateway. A política do
-firewall permite apenas conexões TCP iniciadas pelo cliente para as portas 80 e
-443 do servidor; os demais pacotes encaminhados são registrados e descartados.
-O monitor captura tráfego com `tcpdump` no namespace de rede do gateway.
+O cliente usa uma rota estática pela interface do gateway para alcançar a DMZ.
+Para o teste HTTP, `server` resolve para `10.10.1.254`; o gateway aplica DNAT
+para `10.10.2.10` e SNAT para `10.10.2.254`, permitindo o retorno pela DMZ.
+`IP forwarding` fica habilitado e o firewall permite somente novas conexões
+TCP na porta 80. O monitor compartilha o namespace do gateway e grava o tráfego
+em `captures/lab.pcap`.
 
 ## Requisitos
 
 - Docker Engine e Docker Compose v2.
-- OpenSSL no host para gerar certificados.
-- Docker precisa permitir as capacidades `NET_ADMIN` e `NET_RAW`.
-- Linux ou WSL2 recomendado para consultar logs do firewall.
+- Docker precisa permitir `NET_ADMIN` e `NET_RAW`.
+- Linux ou WSL2.
 
-As imagens instalam as ferramentas necessárias durante o build. A rede isolada
-aplica-se aos containers em execução.
-
-## Iniciar e testar
-
-Na raiz do repositório, gere o certificado de laboratório e suba os quatro
-serviços:
+## Iniciar
 
 ```sh
-sh ./scripts/generate-certs.sh
-docker compose up --build -d
-docker compose ps
+docker compose -f docker-compose.yaml up --build -d
+docker compose -f docker-compose.yaml ps
 ```
 
-Os certificados gerados são montados somente para leitura no cliente e no
-servidor. O certificado do servidor inclui `server` no SAN. Não desative a
-validação TLS (`-k`) no experimento de validação.
-
-Faça as requisições a partir do cliente para garantir que atravessem o gateway:
+## Testar
 
 ```sh
-docker compose exec client curl -i http://server/
-docker compose exec client curl --cacert /run/certs/ca.crt https://server/
-docker compose exec client curl -u aluno:rede-segura-2026 http://server/protected
-docker compose exec client curl --cacert /run/certs/ca.crt \
-  -u aluno:rede-segura-2026 https://server/protected
+docker compose -f docker-compose.yaml exec client curl -i http://server/
+docker compose -f docker-compose.yaml exec client python3 /app/tests/integration.py
+docker compose -f docker-compose.yaml exec gateway nft list ruleset
 ```
 
-Para validar a topologia e executar a suíte de integração:
+Verifique a captura com:
 
 ```sh
-docker compose exec client ip route
-docker compose exec server ip route
-docker compose exec client python3 /app/tests/integration.py
-docker compose exec gateway nft list ruleset
+tcpdump -nn -A -r captures/lab.pcap 'tcp port 80'
 ```
-
-As credenciais e a chave HMAC acima são valores exclusivos do laboratório e
-podem ser sobrescritos pelas variáveis `LAB_USER`, `LAB_PASSWORD` e
-`LAB_HMAC_KEY` antes de iniciar os serviços. O endpoint `/protected` requer
-autenticação HTTP Basic; no HTTP, o cabeçalho de autenticação fica visível na
-captura. O HTTPS protege o conteúdo em trânsito.
-
-## Integridade HMAC
-
-O endpoint autenticado `POST /hmac` recebe JSON com `message` e `signature`. A
-assinatura é o HMAC-SHA256 hexadecimal da mensagem, calculado com `LAB_HMAC_KEY`.
-O serviço compara assinaturas em tempo constante e rejeita assinaturas
-inválidas com HTTP 400. A chave compartilhada serve apenas para demonstração e
-nunca é enviada na requisição.
-
-```sh
-MESSAGE='mensagem de laboratório'
-SIGNATURE=$(printf %s "$MESSAGE" |
-  openssl dgst -sha256 -hmac 'chave-laboratorio-nao-usar-em-producao' |
-  awk '{print $NF}')
-docker compose exec client curl -u aluno:rede-segura-2026 \
-  -H 'Content-Type: application/json' \
-  -d "{\"message\":\"$MESSAGE\",\"signature\":\"$SIGNATURE\"}" \
-  http://server/hmac
-```
-
-Altere a mensagem sem recalcular a assinatura e repita a requisição para
-demonstrar a detecção de alteração.
-
-## Firewall, monitoramento e testes
-
-O `monitor` inicia junto com o ambiente e grava a captura em
-`captures/lab.pcap`. Abra-a no Wireshark ou use `tcpdump -nn -A -r
-captures/lab.pcap` para verificar que requisições HTTP podem ser lidas e o
-conteúdo HTTPS não. Analise também o ClientHello, a negociação TLS e o
-certificado. Consulte `docker compose exec gateway nft list ruleset` para ver a
-política e os contadores.
-
-O servidor mantém a porta TCP 9000 como serviço de auditoria: o cliente pode
-usá-la para demonstrar que uma conexão não autorizada é descartada pelo
-firewall.
 
 ## Encerrar
 
 ```sh
-docker compose down
+docker compose -f docker-compose.yaml down
 ```
 
-Certificados e capturas são arquivos locais ignorados pelo Git. Remova-os
-somente depois de guardar as evidências necessárias.
+A pasta `captures/` contém apenas artefatos locais e está no `.gitignore`.
