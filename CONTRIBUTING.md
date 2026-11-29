@@ -57,8 +57,6 @@ docker compose -f docker-compose.yaml exec client python3 /app/tests/integration
 docker compose -f docker-compose.yaml down
 ```
 
-Não inclua no commit capturas de pacotes ou outros artefatos locais.
-
 ## Estrutura do repositório
 
 Mantenha o projeto enxuto e organize os arquivos novos por responsabilidade. A
