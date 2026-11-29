@@ -1,83 +1,142 @@
 # Ambiente de Rede Isolada
 
-Laboratório com cliente, servidor HTTP, gateway/firewall e monitor. TLS,
-autenticação e integridade ficam nas respectivas issues seguintes.
+## Visão geral
 
-Consulte [CONTRIBUTING.md](CONTRIBUTING.md) para as convenções do repositório.
+Laboratório reproduzível para estudar comunicação entre cliente e servidor
+através de um gateway/firewall, em redes Docker isoladas. O ambiente base
+implementa HTTP, roteamento, filtragem de tráfego e captura de pacotes. TLS,
+autenticação e integridade serão documentados quando seus módulos forem
+integrados.
 
-## Arquitetura
-
-![Diagrama da topologia](docs/topologia.png)
-
-Versão vetorial: [topologia.svg](docs/topologia.svg).
-
-```text
-10.10.1.0/24 (lan_clientes, internal)             10.10.2.0/24 (dmz, internal)
-
-  cliente .10 ──┐                                  ┌── servidor .10
-                 └── gateway .254/.254 ────────────┘   HTTP :80
-                      nftables, roteamento
-                      monitor (tcpdump no namespace do gateway)
-```
-
-| Serviço | Função | Rede / endereço |
-| --- | --- | --- |
-| `cliente` | Cliente de testes com curl e Linux | `lan_clientes`, `10.10.1.10` |
-| `gateway` | Roteamento, IP forwarding e firewall nftables | `lan_clientes`, `10.10.1.254`; `dmz`, `10.10.2.254` |
-| `servidor` | Servidor HTTP Nginx | `dmz`, `10.10.2.10` |
-| `monitor` | Captura de tráfego com tcpdump | Namespace de rede do `gateway` |
-
-As duas redes bridge são `internal: true`, sem rota de saída para redes externas.
-O cliente usa uma rota estática pela interface do gateway para alcançar a DMZ.
-Para o teste HTTP, `server` resolve para `10.10.1.254`; o gateway aplica DNAT
-para `10.10.2.10` e SNAT para `10.10.2.254`, permitindo o retorno pela DMZ.
-`IP forwarding` fica habilitado e o firewall permite somente novas conexões
-TCP na porta 80. O monitor compartilha o namespace do gateway e grava o tráfego
-em `captures/lab.pcap`.
-
-## Requisitos
+## Pré-requisitos
 
 - Docker Engine com suporte a containers Linux e Docker Compose v2.
-- Daemon Docker iniciado e acessível pelo usuário. Confirme com `docker info` e
-  `docker compose version` antes de iniciar.
+- Daemon Docker iniciado e acessível pelo usuário. Verifique com `docker info`
+  e `docker compose version`.
 - Linux ou WSL2 usando o backend Linux do Docker.
-- O Docker precisa permitir `NET_ADMIN` no gateway e servidor, e `NET_RAW` no
+- Wireshark para abrir e analisar visualmente `captures/lab.pcap` (opcional para
+  subir e testar o ambiente).
+- Permissão do Docker para `NET_ADMIN` no gateway e servidor, e `NET_RAW` no
   cliente e monitor.
 
 Se `docker info` retornar erro de permissão, use `sudo` nos comandos Docker ou
 configure o acesso do usuário ao daemon e abra uma nova sessão. A associação ao
 grupo `docker` concede privilégios equivalentes aos de administrador.
 
-Na primeira compilação, o daemon precisa acessar os registries Docker e os
-repositórios de pacotes para baixar imagens e dependências. Isso não abre acesso
-externo aos containers em execução: as duas redes do laboratório são internas.
+Na primeira execução, o daemon precisa acessar os registries Docker e os
+repositórios de pacotes para baixar imagens e dependências. Em execução, os
+containers ficam nas redes `internal: true`, sem acesso externo.
 
-## Iniciar
+## Topologia
+
+![Diagrama da topologia](docs/topologia.png)
+
+Versão vetorial: [topologia.svg](docs/topologia.svg).
+
+| Container | Função | Rede | Endereço |
+| --- | --- | --- | --- |
+| `client` | Requisições HTTP e testes | `lan_clientes` | `10.10.1.10` |
+| `gateway` | Roteamento, IP forwarding e nftables | `lan_clientes`, `dmz` | `10.10.1.254`, `10.10.2.254` |
+| `server` | Servidor HTTP Nginx | `dmz` | `10.10.2.10` |
+| `monitor` | Captura com tcpdump no namespace do gateway | Namespace do `gateway` | Compartilhado |
+
+As redes são `lan_clientes` (`10.10.1.0/24`) e `dmz` (`10.10.2.0/24`), ambas
+internas. Para HTTP, `server` resolve para `10.10.1.254`; o gateway aplica DNAT
+para o servidor e SNAT para permitir o retorno. O firewall permite novas
+conexões TCP apenas na porta 80. O monitor grava em `captures/lab.pcap`.
+
+## Obter o repositório
 
 ```sh
-docker compose -f docker-compose.yaml up --build -d
-docker compose -f docker-compose.yaml ps
+git clone https://github.com/KamilySAC/Trabalho3_Seguranca.git
+cd Trabalho3_Seguranca
 ```
 
-## Testar
+## Subir e derrubar
+
+Na raiz do repositório, suba os quatro serviços:
+
+```sh
+./scripts/up.sh
+```
+
+O script constrói as imagens, inicia os containers em segundo plano e mostra
+seu estado. Para parar os containers e remover as redes criadas pelo Compose:
+
+```sh
+./scripts/down.sh
+```
+
+Para remover também volumes Compose, capturas e arquivos gerados em
+`certs/out/`, execute:
+
+```sh
+./scripts/clean.sh
+```
+
+**Atenção:** `clean.sh` apaga permanentemente as capturas e arquivos gerados
+nesses diretórios.
+
+## Experimentos
+
+### Topologia, HTTP e firewall (Issue 1)
+
+Com o ambiente iniciado por `./scripts/up.sh`, faça uma requisição através do
+cliente:
 
 ```sh
 docker compose -f docker-compose.yaml exec client curl -i http://server/
+```
+
+Execute o teste automatizado de comunicação HTTP e isolamento:
+
+```sh
 docker compose -f docker-compose.yaml exec client python3 /app/tests/integration.py
+```
+
+Consulte as regras do gateway:
+
+```sh
 docker compose -f docker-compose.yaml exec gateway nft list ruleset
 ```
 
-Verifique a captura com:
+Para analisar a captura no Wireshark, abra `captures/lab.pcap`. Como alternativa,
+use o tcpdump já instalado no monitor:
 
 ```sh
 docker compose -f docker-compose.yaml exec monitor \
   tcpdump -nn -A -r /captures/lab.pcap 'tcp port 80'
 ```
 
-## Encerrar
+Os módulos seguintes devem acrescentar aqui seus próprios comandos de
+experimento e verificações quando forem integrados.
 
-```sh
-docker compose -f docker-compose.yaml down
+## Estrutura do repositório
+
+```text
+.
+├── docker-compose.yaml
+├── docker/                 # Dockerfiles do servidor e ferramentas
+├── docs/                   # Diagrama da topologia
+├── scripts/                # Subida, parada, limpeza e rotas
+├── tests/                  # Testes de integração
+├── firewall.sh             # Regras nftables do gateway
+├── README.md
+└── CONTRIBUTING.md
 ```
 
-A pasta `captures/` contém apenas artefatos locais e está no `.gitignore`.
+## Solução de problemas
+
+- **`docker info` retorna `permission denied`:** verifique o acesso ao daemon;
+  use `sudo` ou entre no grupo `docker` e abra uma nova sessão.
+- **O gateway ou servidor não fica saudável:** consulte
+  `docker compose -f docker-compose.yaml logs gateway server` e confira se o
+  Docker suporta as capacidades de rede necessárias.
+- **O `curl` expira:** confira `docker compose -f docker-compose.yaml ps`, a
+  resolução com `docker compose -f docker-compose.yaml exec client getent hosts
+  server` e as regras com `docker compose -f docker-compose.yaml exec gateway
+  nft list ruleset`.
+- **A captura está vazia:** confirme que `monitor` está em execução, faça uma
+  nova requisição HTTP e leia o arquivo em `captures/lab.pcap`.
+- **O primeiro build não baixa imagens ou pacotes:** confirme que o daemon
+  Docker tem acesso à internet e aos registries/repositórios necessários.
