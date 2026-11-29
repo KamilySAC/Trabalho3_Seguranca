@@ -80,7 +80,7 @@ nesses diretórios.
 
 ## Experimentos
 
-### Topologia e firewall (Issue 1)
+### Topologia e firewall
 
 Com o ambiente iniciado por `./scripts/up.sh`, faça uma requisição através do
 cliente:
@@ -109,7 +109,7 @@ docker compose -f docker-compose.yaml exec monitor \
   tcpdump -nn -A -r /captures/lab.pcap 'tcp port 80'
 ```
 
-### Serviço HTTP em texto claro (Issue 3)
+### Serviço HTTP em texto claro
 
 O formulário usa somente credenciais fictícias. O envio HTTP não é criptografado;
 não use senhas reais neste experimento.
