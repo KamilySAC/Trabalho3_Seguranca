@@ -1,0 +1,19 @@
+FROM debian:bookworm-slim
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        curl \
+        iproute2 \
+        netcat-openbsd \
+        nftables \
+        nmap \
+        openssl \
+        python3 \
+        tcpdump \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY firewall.sh ./firewall.sh
+COPY tests ./tests
+COPY scripts ./scripts
+CMD ["sleep", "infinity"]

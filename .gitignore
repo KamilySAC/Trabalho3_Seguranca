@@ -1,0 +1,4 @@
+/certs/
+/captures/
+__pycache__/
+*.py[cod]
