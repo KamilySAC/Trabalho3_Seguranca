@@ -120,19 +120,6 @@ O servidor mantém a porta TCP 9000 como serviço de auditoria: o cliente pode
 usá-la para demonstrar que uma conexão não autorizada é descartada pelo
 firewall.
 
-## Plano de trabalho da equipe (4 programadores)
-
-| Responsável | Escopo | Prazo |
-| --- | --- | --- |
-| Programador 1 — Scrum Master/integração | Topologia, critérios de aceite, integração e acompanhamento do cronograma | 25/11–03/12 |
-| Programador 2 — Rede e segurança | Compose, isolamento da rede, nftables e testes de portas permitidas/bloqueadas | 25/11–28/11 |
-| Programador 3 — Aplicação | Serviço HTTP/HTTPS, certificado TLS, autenticação e testes de acesso | 26/11–29/11 |
-| Programador 4 — Monitoramento | Captura tcpdump, análise HTTP/TLS e experimento HMAC | 26/11–30/11 |
-| Toda a equipe | Integração e execução dos experimentos; corrigir pendências | 01/12 |
-| Programadores 1 e 4 | Relatório técnico (até 10 páginas), evidências e conclusões | 01/12–02/12 |
-| Toda a equipe | Ensaiar apresentação de 15 minutos e demonstração de pelo menos 3 experimentos | 02/12 |
-| Toda a equipe | Entrega final e janela para perguntas (5 minutos) | 03/12 |
-
 ## Encerrar
 
 ```sh
