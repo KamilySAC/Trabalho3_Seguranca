@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Login de demonstração HTTP</title>
+  </head>
+  <body>
+    <main>
+      <h1>Login de demonstração HTTP</h1>
+      <p>Este formulário envia dados fictícios sem criptografia.</p>
+      <form action="/login" method="post">
+        <p>
+          <label for="username">Usuário</label>
+          <input id="username" name="username" value="aluno" autocomplete="off" required>
+        </p>
+        <p>
+          <label for="password">Senha fictícia</label>
+          <input id="password" name="password" type="password" value="senha123" autocomplete="off" required>
+        </p>
+        <button type="submit">Enviar por HTTP</button>
+      </form>
+    </main>
+  </body>
+</html>
