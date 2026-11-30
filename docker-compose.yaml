@@ -1,0 +1,89 @@
+services:
+  gateway:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.tools
+    entrypoint: ["/bin/bash", "/app/firewall.sh"]
+    command: ["sleep", "infinity"]
+    cap_add:
+      - NET_ADMIN
+    networks:
+      lan_clientes:
+        ipv4_address: 10.10.1.254
+      dmz:
+        ipv4_address: 10.10.2.254
+    sysctls:
+      net.ipv4.ip_forward: "1"
+    healthcheck:
+      test: ["CMD-SHELL", "nft list chain inet filter forward >/dev/null"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+
+  client:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.tools
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    entrypoint: ["/bin/bash", "/app/scripts/client-entrypoint.sh"]
+    command: ["sleep", "infinity"]
+    extra_hosts:
+      - "server:10.10.1.254"
+    depends_on:
+      gateway:
+        condition: service_healthy
+      server:
+        condition: service_healthy
+    networks:
+      lan_clientes:
+        ipv4_address: 10.10.1.10
+
+  server:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.server
+    cap_add:
+      - NET_ADMIN
+    depends_on:
+      gateway:
+        condition: service_healthy
+    networks:
+      dmz:
+        ipv4_address: 10.10.2.10
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+
+  monitor:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.tools
+    entrypoint: ["tcpdump"]
+    command: ["-i", "any", "-U", "-w", "/captures/lab.pcap"]
+    network_mode: "service:gateway"
+    cap_add:
+      - NET_RAW
+    volumes:
+      - ./captures:/captures
+    depends_on:
+      gateway:
+        condition: service_healthy
+        restart: true
+
+networks:
+  lan_clientes:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.10.1.0/24
+  dmz:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.10.2.0/24

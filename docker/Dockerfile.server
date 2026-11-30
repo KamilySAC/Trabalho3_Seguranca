@@ -1,0 +1,9 @@
+FROM nginx:alpine
+
+RUN apk add --no-cache bash iproute2
+
+COPY scripts/server-entrypoint.sh /server-entrypoint.sh
+RUN chmod +x /server-entrypoint.sh
+
+ENTRYPOINT ["/server-entrypoint.sh"]
+CMD ["nginx", "-g", "daemon off;"]
