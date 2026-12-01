@@ -78,6 +78,9 @@ estrutura prevista é:
 ├── scripts/                # Rotas e scripts de inicialização
 ├── tests/                  # Testes automatizados
 ├── docs/                   # Diagrama da topologia
+├── captures/
+├── certs/
+├── nginx/
 ├── README.md               # Visão geral e instruções de uso
 └── CONTRIBUTING.md         # Convenções para contribuições
 ```
