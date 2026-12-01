@@ -66,10 +66,13 @@ estrutura prevista é:
 .
 ├── docker-compose.yaml      # Serviços e redes isoladas do laboratório
 ├── docker/                 # Dockerfiles dos containers
-├── firewall.sh             # Firewall e inicialização do gateway
+├── firewall/             # Firewall e inicialização do gateway
 ├── scripts/                # Rotas e scripts de inicialização
 ├── tests/                  # Testes automatizados
 ├── docs/                   # Diagrama da topologia
+├── captures/
+├── certs/
+├── nginx/
 ├── README.md               # Visão geral e instruções de uso
 └── CONTRIBUTING.md         # Convenções para contribuições
 ```
