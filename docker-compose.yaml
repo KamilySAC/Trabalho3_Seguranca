@@ -41,6 +41,8 @@ services:
     networks:
       lan_clientes:
         ipv4_address: 10.10.1.10
+    volumes:
+      - ./certs/out/ca.crt:/certs/ca.crt:ro
 
   server:
     build:
@@ -48,6 +50,9 @@ services:
       dockerfile: docker/Dockerfile.server
     cap_add:
       - NET_ADMIN
+    volumes:
+      - ./certs/out/server-fullchain.crt:/etc/nginx/certs/server-fullchain.crt:ro
+      - ./certs/out/server.key:/etc/nginx/certs/server.key:ro  
     depends_on:
       gateway:
         condition: service_healthy
