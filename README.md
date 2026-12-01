@@ -208,3 +208,17 @@ validação quando o cliente não possui a CA.
 
 Arquivos em `certs/out/`: `ca.crt` (distribuir aos clientes), `ca.key` (privada, não compartilhar),
 `server.crt`, `server.key` e `server-fullchain.crt` (usado no Nginx).
+
+### Módulo 2: HTTPS
+
+O servidor atende HTTP (80) e HTTPS (443). Os certificados são gerados por
+`certs/gen-certs.sh`, chamado automaticamente pelo `scripts/up.sh`.
+
+    ./scripts/test_https.sh    # valida HTTPS, rejeição sem CA e HTTP ainda ativo
+
+| Item | Configuração |
+|---|---|
+| Protocolos | TLS 1.2 e TLS 1.3 |
+| Cifras (TLS 1.2) | ECDHE-RSA com AES-GCM e ChaCha20-Poly1305 |
+| Certificado | `server-fullchain.crt` (servidor + CA de laboratório) |
+| Validação no cliente | `curl --cacert /certs/ca.crt https://server/` |
