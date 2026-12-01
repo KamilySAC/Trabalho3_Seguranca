@@ -161,7 +161,7 @@ As imagens e a análise da evidência estão em `evidencias/modulo1/`.
 ├── docker-compose.yaml
 ├── docker/                 # Dockerfiles do servidor e ferramentas
 ├── docs/                   # Diagrama da topologia
-├── certs/                  # Diretório vazio, criado por up.sh para certificados futuros
+├── certs/                  # Script de geração de certificados (gen-certs.sh)
 ├── evidencias/             # Evidências aprovadas dos módulos
 ├── firewall/               # Regras do gateway
 │   └── firewall.sh

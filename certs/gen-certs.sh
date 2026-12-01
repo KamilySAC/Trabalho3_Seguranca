@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
 OUT_DIR="out"
-SERVER_CN="servidor"
+SERVER_CN="server"
 SERVER_IP="10.10.2.10"
 CA_DAYS=3650
 SERVER_DAYS=365
@@ -41,7 +41,7 @@ cat > "$OUT_DIR/server.ext" <<EOF
 basicConstraints = critical, CA:FALSE
 keyUsage = critical, digitalSignature, keyEncipherment
 extendedKeyUsage = serverAuth
-subjectAltName = DNS:$SERVER_CN, DNS:localhost, IP:$SERVER_IP
+subjectAltName = DNS:$SERVER_CN, DNS:servidor, DNS:localhost, IP:$SERVER_IP, IP:10.10.1.254
 EOF
 
 openssl x509 -req -sha256 -days "$SERVER_DAYS" \
