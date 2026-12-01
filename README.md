@@ -161,7 +161,7 @@ As imagens e a análise da evidência estão em `evidencias/modulo1/`.
 ├── docker-compose.yaml
 ├── docker/                 # Dockerfiles do servidor e ferramentas
 ├── docs/                   # Diagrama da topologia
-├── certs/                  # Diretório vazio, criado por up.sh para certificados futuros
+├── certs/                  # Script de geração de certificados (gen-certs.sh)
 ├── evidencias/             # Evidências aprovadas dos módulos
 ├── firewall/               # Regras do gateway
 │   └── firewall.sh
@@ -187,3 +187,24 @@ As imagens e a análise da evidência estão em `evidencias/modulo1/`.
   nova requisição HTTP e leia o arquivo em `captures/lab.pcap`.
 - **O primeiro build não baixa imagens ou pacotes:** confirme que o daemon
   Docker tem acesso à internet e aos registries/repositórios necessários.
+
+### Módulo 2: certificados
+
+Os certificados são gerados por script e não ficam versionados (`certs/out/` está no `.gitignore`):
+
+    ./certs/gen-certs.sh          # gera CA + certificado do servidor
+    ./certs/gen-certs.sh --force  # regenera tudo
+
+**Decisão:** CA de laboratório (`Lab CA`) assinando o certificado do servidor, em vez de
+certificado autoassinado. Assim é possível demonstrar a cadeia de confiança e o erro de
+validação quando o cliente não possui a CA.
+
+| Item | CA | Servidor |
+|---|---|---|
+| Algoritmo da chave | RSA 4096 | RSA 2048 |
+| Assinatura | SHA-256 | SHA-256 |
+| Validade | 10 anos | 1 ano |
+| Identidade | CN=Lab CA | CN=servidor, SAN: servidor, localhost, 10.10.2.10 |
+
+Arquivos em `certs/out/`: `ca.crt` (distribuir aos clientes), `ca.key` (privada, não compartilhar),
+`server.crt`, `server.key` e `server-fullchain.crt` (usado no Nginx).
