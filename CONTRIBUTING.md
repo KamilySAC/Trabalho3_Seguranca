@@ -49,15 +49,18 @@ Mantenha nomes de arquivos, diretórios e variáveis em minúsculas, separados p
 ## Testes
 
 Adicione ou atualize testes quando houver mudanças de comportamento. A suíte
-atual verifica o acesso HTTP do cliente ao servidor e o isolamento da internet:
+atual verifica GET e POST HTTP do cliente ao servidor e o isolamento da internet.
+Execute o ciclo com os scripts do projeto:
 
 ```sh
-docker compose -f docker-compose.yaml up --build -d
+./scripts/up.sh
 docker compose -f docker-compose.yaml exec client python3 /app/tests/integration.py
-docker compose -f docker-compose.yaml down
+./scripts/down.sh
 ```
 
-Não inclua no commit capturas de pacotes ou outros artefatos locais.
+Não inclua capturas temporárias de `captures/` nem arquivos gerados em
+`certs/out/`. Evidências oficiais solicitadas pelas issues, como os arquivos
+revisados em `evidencias/modulo1/`, devem ser versionadas.
 
 ## Estrutura do repositório
 
@@ -68,7 +71,10 @@ estrutura prevista é:
 .
 ├── docker-compose.yaml      # Serviços e redes isoladas do laboratório
 ├── docker/                 # Dockerfiles dos containers
-├── firewall.sh             # Firewall e inicialização do gateway
+├── firewall/               # Regras nftables montadas no gateway
+├── certs/                  # Diretório local criado por up.sh, reservado a certificados
+├── evidencias/             # Evidências oficiais dos módulos
+├── nginx/                  # Configuração e conteúdo HTTP
 ├── scripts/                # Rotas e scripts de inicialização
 ├── tests/                  # Testes automatizados
 ├── docs/                   # Diagrama da topologia
