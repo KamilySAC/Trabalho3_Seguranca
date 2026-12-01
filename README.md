@@ -62,7 +62,9 @@ Na raiz do repositório, suba os quatro serviços:
 ```
 
 O script constrói as imagens, inicia os containers em segundo plano e mostra
-seu estado. Para parar os containers e remover as redes criadas pelo Compose:
+seu estado. Também cria `captures/` e `certs/` se ainda não existirem; `certs/`
+fica vazia e reservada aos módulos futuros. Para parar os containers e remover
+as redes criadas pelo Compose:
 
 ```sh
 ./scripts/down.sh
@@ -159,10 +161,13 @@ As imagens e a análise da evidência estão em `evidencias/modulo1/`.
 ├── docker-compose.yaml
 ├── docker/                 # Dockerfiles do servidor e ferramentas
 ├── docs/                   # Diagrama da topologia
+├── certs/                  # Diretório vazio, criado por up.sh para certificados futuros
+├── evidencias/             # Evidências aprovadas dos módulos
+├── firewall/               # Regras do gateway
+│   └── firewall.sh
 ├── nginx/                  # Configuração, página e endpoint do módulo HTTP
 ├── scripts/                # Subida, parada, limpeza e rotas
 ├── tests/                  # Testes de integração
-├── firewall.sh             # Regras nftables do gateway
 ├── README.md
 └── CONTRIBUTING.md
 ```
