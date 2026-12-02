@@ -52,7 +52,8 @@ services:
       - NET_ADMIN
     volumes:
       - ./certs/out/server-fullchain.crt:/etc/nginx/certs/server-fullchain.crt:ro
-      - ./certs/out/server.key:/etc/nginx/certs/server.key:ro  
+      - ./certs/out/server.key:/etc/nginx/certs/server.key:ro
+      - ./auth/out:/etc/nginx/auth:ro
     depends_on:
       gateway:
         condition: service_healthy
