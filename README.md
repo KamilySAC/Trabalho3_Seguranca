@@ -5,8 +5,7 @@
 Laboratório reproduzível para comunicação entre cliente e servidor
 através de um gateway/firewall, em redes Docker isoladas. O ambiente demonstra
 HTTP em texto claro, roteamento, filtragem de tráfego e captura de pacotes.
-TLS e autenticação real serão documentados quando seus módulos forem
-integrados.
+TLS e autenticação (Basic Auth) estão documentados nas seções dos Módulos 2 e 3.
 
 ## Pré-requisitos
 
@@ -161,12 +160,13 @@ As imagens e a análise da evidência estão em `evidencias/modulo1/`.
 ├── docker-compose.yaml
 ├── docker/                 # Dockerfiles do servidor e ferramentas
 ├── docs/                   # Diagrama da topologia
+├── auth/                   # Usuários, htpasswd e chave HMAC de laboratório (Módulo 3)
 ├── certs/                  # Script de geração de certificados (gen-certs.sh)
 ├── evidencias/             # Evidências aprovadas dos módulos
 ├── firewall/               # Regras do gateway
 │   └── firewall.sh
-├── nginx/                  # Configuração, página e endpoint do módulo HTTP
-├── scripts/                # Subida, parada, limpeza e rotas
+├── nginx/                  # Configuração, páginas, snippet de autenticação e endpoint
+├── scripts/                # Subida, parada, limpeza, rotas, testes e demonstração HMAC
 ├── tests/                  # Testes de integração
 ├── README.md
 └── CONTRIBUTING.md
@@ -222,3 +222,58 @@ O servidor atende HTTP (80) e HTTPS (443). Os certificados são gerados por
 | Cifras (TLS 1.2) | ECDHE-RSA com AES-GCM e ChaCha20-Poly1305 |
 | Certificado | `server-fullchain.crt` (servidor + CA de laboratório) |
 | Validação no cliente | `curl --cacert /certs/ca.crt https://server/` |
+
+### Módulo 3: autenticação
+
+A área `/admin` é protegida por **HTTP Basic Auth** no Nginx (`nginx/auth.conf`,
+incluído nos servidores das portas 80 e 443). A rota `/` continua pública.
+Os usuários de teste (`alice` e `bob`) são fictícios e ficam em `auth/users.env`;
+`auth/gen-htpasswd.sh`, chamado por `scripts/up.sh`, gera `auth/out/htpasswd`
+somente com hashes (apr1), e esse arquivo não é versionado. Para usar outras
+senhas, exporte `LAB_PASS_1`/`LAB_PASS_2` antes de `./scripts/up.sh`.
+
+    ./scripts/test_auth.sh    # cenários de autenticação em HTTP e HTTPS
+
+| Cenário | Esperado |
+|---|---|
+| `/` sem credencial | 200 |
+| `/admin/` sem credencial | 401 |
+| `/admin/` com senha incorreta ou usuário inexistente | 401 |
+| `/admin/` com credencial correta (`alice`, `bob`) | 200 |
+
+O script repete os cenários por HTTP e por HTTPS e grava as evidências em
+`evidencias/modulo3/`: `auth_testes.txt` (comando, resposta HTTP e veredito) e
+`log_nginx_auth.txt` (linhas do access log de cada cenário, com `user=`).
+
+**Limitação do Basic Auth sobre HTTP:** a credencial segue no cabeçalho
+`Authorization: Basic <base64(usuário:senha)>`, e Base64 é apenas codificação,
+não criptografia. O final do script captura o tráfego no monitor e mostra o
+cabeçalho legível e decodificável na porta 80 e ausente na porta 443, ligando
+este módulo aos Módulos 1 e 2.
+
+### Módulo 3: integridade com HMAC
+
+`scripts/hmac_demo.py` gera e verifica tags **HMAC-SHA256**, com comparação em
+tempo constante. A chave é lida de `LAB_HMAC_KEY`; o valor fictício de
+laboratório está em `auth/hmac.env`. Os testes rodam fora do Docker e precisam
+apenas de `python3` e `openssl`:
+
+    ./scripts/test_hmac.sh    # mensagem íntegra, mensagem alterada e hash × HMAC
+
+Para usar o script diretamente:
+
+    source auth/hmac.env
+    tag=$(python3 scripts/hmac_demo.py generate 'transfer=100;to=bob')
+    python3 scripts/hmac_demo.py verify 'transfer=100;to=bob' "$tag"    # aceita
+    python3 scripts/hmac_demo.py verify 'transfer=900;to=bob' "$tag"    # rejeita
+
+| Cenário | Esperado |
+|---|---|
+| Mensagem íntegra com a tag original | aceita |
+| Um caractere alterado, com a tag original | rejeitada |
+| SHA-256 sem chave recalculado pelo atacante | aceita (fraqueza demonstrada) |
+| HMAC forjado com outra chave | rejeitada |
+
+As evidências ficam em `evidencias/modulo3/`: `hmac_antes.txt`,
+`hmac_depois.txt` e a análise em `analise_integridade.md`, que também discute
+limitações como a distribuição segura da chave.
