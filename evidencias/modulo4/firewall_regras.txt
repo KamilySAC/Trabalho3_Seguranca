@@ -1,0 +1,34 @@
+table ip nat {
+	chain prerouting {
+		type nat hook prerouting priority dstnat; policy accept;
+		ip saddr 10.10.1.0/24 ip daddr 10.10.1.254 dnat to 10.10.2.10 comment "N1"
+	}
+
+	chain postrouting {
+		type nat hook postrouting priority srcnat; policy accept;
+		ip saddr 10.10.1.0/24 ip daddr 10.10.2.10 tcp dport { 80, 443 } snat to 10.10.2.254 comment "N2"
+	}
+}
+table inet filter {
+	chain input {
+		type filter hook input priority filter; policy drop;
+		ct state established,related counter packets 0 bytes 0 accept comment "R8"
+		iifname "lo" counter packets 0 bytes 0 accept comment "R9"
+		counter packets 3 bytes 180 drop comment "R10"
+	}
+
+	chain forward {
+		type filter hook forward priority filter; policy drop;
+		ct state established,related counter packets 54 bytes 14846 accept comment "R1"
+		ip saddr 10.10.1.0/24 ip daddr 10.10.2.10 tcp dport 80 ct state new counter packets 3 bytes 164 accept comment "R2"
+		ip saddr 10.10.1.0/24 ip daddr 10.10.2.10 tcp dport 443 ct state new counter packets 3 bytes 164 accept comment "R3"
+		icmp type echo-request log prefix "FW-DROP-ICMP: " counter packets 2 bytes 56 drop comment "R4"
+		ip saddr 10.10.2.0/24 ip daddr 10.10.1.0/24 ct state new log prefix "FW-DROP-DMZ: " counter packets 0 bytes 0 drop comment "R5"
+		ip saddr 10.10.1.0/24 ip daddr 10.10.2.0/24 log prefix "FW-DROP-LAN: " counter packets 18 bytes 984 drop comment "R6"
+		log prefix "FW-DROP: " counter packets 0 bytes 0 drop comment "R7"
+	}
+
+	chain output {
+		type filter hook output priority filter; policy accept;
+	}
+}
