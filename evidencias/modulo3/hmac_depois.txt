@@ -1,0 +1,23 @@
+Module 3 - HMAC integrity, after altering the message (2026-12-02 16:30:41)
+
+=== [2] One character changed, original HMAC kept
+original: transfer=100;to=bob
+altered : transfer=900;to=bob
+HMAC    : ce074930ee2a0c8f40d7c725f66119511b16d4ff64dd86016192e9e04e75b9dc
+$ hmac_demo.py verify 'transfer=900;to=bob' <HMAC>
+output  : FAIL: message or tag does not match
+expected exit: 1 | got: 1 | PASS
+
+=== [3a] Plain SHA-256 (no key): attacker recomputes the hash
+original SHA-256: 664d917d792c76419445ab2400c6de245db418154ea893d989a803c440548ad8
+forged SHA-256  : dd063591ecb3c53638f5b0002b69df91d4eee26f0bceb6bafd4c09d32471974f
+output  : OK: hash matches, message accepted
+expected exit: 0 | got: 0 | PASS
+
+=== [3b] HMAC: attacker recomputes the tag without the real key
+forged HMAC     : 9378de659916866b63ee79726cf2b7218d6661c7d08857e57ee51182b535cd86
+$ hmac_demo.py verify 'transfer=900;to=bob' <forged HMAC>
+output  : FAIL: message or tag does not match
+expected exit: 1 | got: 1 | PASS
+
+Summary: 4 passed, 0 failed
