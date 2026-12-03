@@ -59,7 +59,7 @@ docker compose -f docker-compose.yaml exec client python3 /app/tests/integration
 ```
 
 Não inclua capturas temporárias de `captures/` nem arquivos gerados em
-`certs/out/`. Evidências oficiais solicitadas pelas issues, como os arquivos
+`certs/out/` e `auth/out/`. Evidências oficiais solicitadas pelas issues, como os arquivos
 revisados em `evidencias/modulo1/`, devem ser versionadas.
 
 ## Estrutura do repositório
@@ -72,7 +72,8 @@ estrutura prevista é:
 ├── docker-compose.yaml      # Serviços e redes isoladas do laboratório
 ├── docker/                 # Dockerfiles dos containers
 ├── firewall/               # Regras nftables montadas no gateway
-├── certs/                  # Diretório local criado por up.sh, reservado a certificados
+├── auth/                   # Usuários de teste (fictícios) e geração do htpasswd
+├── certs/                  # Script de geração de certificados
 ├── evidencias/             # Evidências oficiais dos módulos
 ├── nginx/                  # Configuração e conteúdo HTTP
 ├── scripts/                # Rotas e scripts de inicialização
