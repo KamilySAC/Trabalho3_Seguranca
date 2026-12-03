@@ -1,0 +1,3 @@
+Busca pela senha de teste (senha123) nas capturas (linhas que contêm o texto):
+  HTTP  (evidencias/modulo1/http_claro.pcap): 4
+  HTTPS (evidencias/modulo2/https_tls.pcap): 

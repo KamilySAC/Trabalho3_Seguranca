@@ -223,6 +223,15 @@ O servidor atende HTTP (80) e HTTPS (443). Os certificados são gerados por
 | Protocolos | TLS 1.2 e TLS 1.3 |
 | Cifras (TLS 1.2) | ECDHE-RSA com AES-GCM e ChaCha20-Poly1305 |
 | Certificado | `server-fullchain.crt` (servidor + CA de laboratório) |
+| Validação no cliente | `curl --cacert /certs/ca.crt https://server/` 
+
+### Módulo 2: captura e análise do TLS
+
+    ./scripts/run_module2_experiment.sh
+
+Gera `evidencias/modulo2/https_tls.pcap`, `validacao_certificado.txt` e `busca_texto_claro.txt`.
+Os prints e o `analise.md` são feitos no Wireshark seguindo os filtros em `evidencias/modulo2/analise.md`.
+Observação: em TLS 1.3 o certificado vai cifrado; por isso o experimento inclui uma conexão em TLS 1.2.
 | Validação no cliente | `curl --cacert /certs/ca.crt https://server/` |
 
 ### Módulo 3: autenticação
