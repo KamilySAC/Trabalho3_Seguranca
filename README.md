@@ -41,9 +41,10 @@ Versão vetorial: [topologia.svg](docs/topologia.svg).
 | `monitor` | Captura com tcpdump no namespace do gateway | Namespace do `gateway` | Compartilhado |
 
 As redes são `lan_clientes` (`10.10.1.0/24`) e `dmz` (`10.10.2.0/24`), ambas
-internas. Para HTTP, `server` resolve para `10.10.1.254`; o gateway aplica DNAT
-para o servidor e SNAT para permitir o retorno. O firewall permite novas
-conexões TCP apenas na porta 80. O monitor grava em `captures/lab.pcap`.
+internas. No cliente, `server` resolve para `10.10.1.254`; o gateway aplica DNAT
+para o servidor e SNAT para permitir o retorno. O firewall permite que o cliente
+abra conexões com o servidor somente nas portas TCP 80 e 443 (veja o Módulo 4).
+O monitor grava em `captures/lab.pcap`.
 
 ## Obter o repositório
 
@@ -160,13 +161,14 @@ As imagens e a análise da evidência estão em `evidencias/modulo1/`.
 ├── docker-compose.yaml
 ├── docker/                 # Dockerfiles do servidor e ferramentas
 ├── docs/                   # Diagrama da topologia
-├── auth/                   # Usuários de teste e geração do htpasswd (Módulo 3)
+├── auth/                   # Usuários, htpasswd e chave HMAC de laboratório (Módulo 3)
 ├── certs/                  # Script de geração de certificados (gen-certs.sh)
 ├── evidencias/             # Evidências aprovadas dos módulos
 ├── firewall/               # Regras do gateway
-│   └── firewall.sh
+│   ├── firewall.sh
+│   └── POLITICAS.md
 ├── nginx/                  # Configuração, páginas, snippet de autenticação e endpoint
-├── scripts/                # Subida, parada, limpeza e rotas
+├── scripts/                # Subida, parada, limpeza, rotas, testes e demonstração HMAC
 ├── tests/                  # Testes de integração
 ├── README.md
 └── CONTRIBUTING.md
@@ -221,6 +223,15 @@ O servidor atende HTTP (80) e HTTPS (443). Os certificados são gerados por
 | Protocolos | TLS 1.2 e TLS 1.3 |
 | Cifras (TLS 1.2) | ECDHE-RSA com AES-GCM e ChaCha20-Poly1305 |
 | Certificado | `server-fullchain.crt` (servidor + CA de laboratório) |
+| Validação no cliente | `curl --cacert /certs/ca.crt https://server/` 
+
+### Módulo 2: captura e análise do TLS
+
+    ./scripts/run_module2_experiment.sh
+
+Gera `evidencias/modulo2/https_tls.pcap`, `validacao_certificado.txt` e `busca_texto_claro.txt`.
+Os prints e o `analise.md` são feitos no Wireshark seguindo os filtros em `evidencias/modulo2/analise.md`.
+Observação: em TLS 1.3 o certificado vai cifrado; por isso o experimento inclui uma conexão em TLS 1.2.
 | Validação no cliente | `curl --cacert /certs/ca.crt https://server/` |
 
 ### Módulo 3: autenticação
@@ -250,3 +261,53 @@ O script repete os cenários por HTTP e por HTTPS e grava as evidências em
 não criptografia. O final do script captura o tráfego no monitor e mostra o
 cabeçalho legível e decodificável na porta 80 e ausente na porta 443, ligando
 este módulo aos Módulos 1 e 2.
+
+### Módulo 3: integridade com HMAC
+
+`scripts/hmac_demo.py` gera e verifica tags **HMAC-SHA256**, com comparação em
+tempo constante. A chave é lida de `LAB_HMAC_KEY`; o valor fictício de
+laboratório está em `auth/hmac.env`. Os testes rodam fora do Docker e precisam
+apenas de `python3` e `openssl`:
+
+    ./scripts/test_hmac.sh    # mensagem íntegra, mensagem alterada e hash × HMAC
+
+Para usar o script diretamente:
+
+    source auth/hmac.env
+    tag=$(python3 scripts/hmac_demo.py generate 'transfer=100;to=bob')
+    python3 scripts/hmac_demo.py verify 'transfer=100;to=bob' "$tag"    # aceita
+    python3 scripts/hmac_demo.py verify 'transfer=900;to=bob' "$tag"    # rejeita
+
+| Cenário | Esperado |
+|---|---|
+| Mensagem íntegra com a tag original | aceita |
+| Um caractere alterado, com a tag original | rejeitada |
+| SHA-256 sem chave recalculado pelo atacante | aceita (fraqueza demonstrada) |
+| HMAC forjado com outra chave | rejeitada |
+
+As evidências ficam em `evidencias/modulo3/`: `hmac_antes.txt`,
+`hmac_depois.txt` e a análise em `analise_integridade.md`, que também discute
+limitações como a distribuição segura da chave.
+
+### Módulo 4: firewall e controle de acesso
+
+O gateway aplica as regras nftables de `firewall/firewall.sh` ao subir, com
+política padrão `DROP` nas cadeias `input` e `forward`. As políticas, a tabela de
+regras com justificativas e as limitações estão em
+[firewall/POLITICAS.md](firewall/POLITICAS.md).
+
+Com o ambiente em execução:
+
+    ./scripts/test_firewall.sh    # conexões permitidas e bloqueadas
+
+| Cenário | Esperado |
+|---|---|
+| HTTP (80) e HTTPS (443) do cliente ao servidor | permitido |
+| TCP 22, 23 e 8081 do cliente ao servidor | bloqueado |
+| Ping do cliente ao servidor | sem resposta |
+| TCP 22 do servidor ao gateway | bloqueado |
+
+O teste abre serviços temporários nas portas bloqueadas, que encerram após dois
+minutos; aguarde esse intervalo antes de repetir. A área `/admin` só é verificada
+se `auth/users.env` existir. As evidências ficam em `evidencias/modulo4/`:
+`firewall_testes.txt`, `firewall_captura.txt` e `firewall_regras.txt`.
