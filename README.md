@@ -166,6 +166,7 @@ As imagens e a análise da evidência estão em `evidencias/modulo1/`.
 ├── evidencias/             # Evidências aprovadas dos módulos
 ├── firewall/               # Regras do gateway
 │   ├── firewall.sh
+│   ├── ulogd.conf
 │   └── POLITICAS.md
 ├── nginx/                  # Configuração, páginas, snippet de autenticação e endpoint
 ├── scripts/                # Subida, parada, limpeza, rotas, testes e demonstração HMAC
@@ -223,15 +224,6 @@ O servidor atende HTTP (80) e HTTPS (443). Os certificados são gerados por
 | Protocolos | TLS 1.2 e TLS 1.3 |
 | Cifras (TLS 1.2) | ECDHE-RSA com AES-GCM e ChaCha20-Poly1305 |
 | Certificado | `server-fullchain.crt` (servidor + CA de laboratório) |
-| Validação no cliente | `curl --cacert /certs/ca.crt https://server/` 
-
-### Módulo 2: captura e análise do TLS
-
-    ./scripts/run_module2_experiment.sh
-
-Gera `evidencias/modulo2/https_tls.pcap`, `validacao_certificado.txt` e `busca_texto_claro.txt`.
-Os prints e o `analise.md` são feitos no Wireshark seguindo os filtros em `evidencias/modulo2/analise.md`.
-Observação: em TLS 1.3 o certificado vai cifrado; por isso o experimento inclui uma conexão em TLS 1.2.
 | Validação no cliente | `curl --cacert /certs/ca.crt https://server/` |
 
 ### Módulo 3: autenticação
@@ -296,6 +288,13 @@ política padrão `DROP` nas cadeias `input` e `forward`. As políticas, a tabel
 regras com justificativas e as limitações estão em
 [firewall/POLITICAS.md](firewall/POLITICAS.md).
 
+Os pacotes descartados são registrados pelo `ulogd2`, configurado em
+`firewall/ulogd.conf` (o arquivo precisa terminar com uma quebra de linha). É
+necessário que o kernel usado pelo Docker suporte NFLOG. Para consultar os
+bloqueios:
+
+    docker compose -f docker-compose.yaml exec gateway cat /var/log/firewall-drops.log
+
 Com o ambiente em execução:
 
     ./scripts/test_firewall.sh    # conexões permitidas e bloqueadas
@@ -309,5 +308,9 @@ Com o ambiente em execução:
 
 O teste abre serviços temporários nas portas bloqueadas, que encerram após dois
 minutos; aguarde esse intervalo antes de repetir. A área `/admin` só é verificada
-se `auth/users.env` existir. As evidências ficam em `evidencias/modulo4/`:
-`firewall_testes.txt`, `firewall_captura.txt` e `firewall_regras.txt`.
+se `auth/users.env` existir.
+
+As evidências ficam em `evidencias/modulo4/`. O teste gera
+`firewall_testes.txt`, `firewall_captura.txt`, `firewall_regras.txt` e
+`logs_bloqueio.txt`. A tabela de regras está em `tabela_regras.md`, e os
+resultados, em `testes_conexoes.md`.

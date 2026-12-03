@@ -14,6 +14,7 @@
 #   firewall_testes.txt    each scenario, its result and verdict
 #   firewall_captura.txt   packets seen by the gateway for a blocked connection
 #   firewall_regras.txt    ruleset with packet counters after the tests
+#   logs_bloqueio.txt      gateway log lines produced by each blocked test
 set -uo pipefail
 
 project_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -32,6 +33,8 @@ evid_dir="evidencias/modulo4"
 results="$evid_dir/firewall_testes.txt"
 capture="$evid_dir/firewall_captura.txt"
 ruleset="$evid_dir/firewall_regras.txt"
+blocklog="$evid_dir/logs_bloqueio.txt"
+drop_log=/var/log/firewall-drops.log # written by ulogd2 inside the gateway
 
 server_ip=10.10.2.10
 published_ip=10.10.1.254 # what "server" resolves to on the client
@@ -82,6 +85,51 @@ while True:
 '
 listen() { "${compose[@]}" exec -d "$1" timeout 120 python3 -c "$listener_code" "$2"; }
 
+# Extra, unauthorized web service started on purpose on TCP 8081.
+extra_code='
+from http.server import BaseHTTPRequestHandler, HTTPServer
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"extra service\n")
+HTTPServer(("0.0.0.0", 8081), Handler).serve_forever()
+'
+fetch_code='
+import sys, urllib.request
+opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+print(opener.open(sys.argv[1], timeout=3).status)
+'
+
+drop_lines() { in_svc gateway sh -c "cat $drop_log 2>/dev/null" | tr -d '\r'; }
+
+# blocked <test id> <description> <log prefix> <log pattern> <service> <command...>
+# Runs a connection that must fail and collects the log lines it produced.
+blocked() {
+    local id=$1 desc=$2 prefix=$3 pattern=$4 service=$5
+    shift 5
+    local start output status lines
+
+    start=$(drop_lines | wc -l)
+    output="$(in_svc "$service" "$@" 2>&1 | tr -d '\r')"
+    status=$?
+    sleep 1
+    lines="$(drop_lines | tail -n +"$((start + 1))" |
+        grep -F "$prefix: " | grep -E "$pattern")"
+
+    say "--- [$id] $desc"
+    say "\$ ($service) $*"
+    say "${output:-<no output>}"
+    record "[$id] connection failed" yes "$([[ $status -ne 0 ]] && echo yes || echo no)"
+    record "[$id] logged with $prefix" yes "$([[ -n $lines ]] && echo yes || echo no)"
+
+    {
+        echo "=== [$id] $desc"
+        echo "${lines:-<no matching log lines>}"
+        echo
+    } >>"$blocklog"
+}
+
 # Packet counter of the rule with the given ID.
 counter() {
     in_svc gateway nft list ruleset |
@@ -102,6 +150,10 @@ fi
 
 mkdir -p "$evid_dir"
 : > "$results"
+{
+    echo "Gateway block log (ulogd2), grouped by test. Timestamps are in UTC."
+    echo
+} >"$blocklog"
 
 say "Module 4 - firewall tests ($(date '+%Y-%m-%d %H:%M:%S'))"
 say ""
@@ -112,9 +164,14 @@ for id in "${rules[@]}"; do
     before+=("$(counter "$id")")
 done
 
-for port in 22 23 8081; do
+logger="$(in_svc gateway sh -c 'cat /proc/[0-9]*/comm 2>/dev/null' | grep -qx ulogd && echo yes || echo no)"
+record "block logging daemon (ulogd) running on the gateway" yes "$logger"
+say ""
+
+for port in 22 23; do
     listen server "$port"
 done
+"${compose[@]}" exec -d server timeout 120 python3 -c "$extra_code"
 sleep 2
 
 say "== Allowed connections (client -> server)"
@@ -132,21 +189,40 @@ for proto in http https; do
 done
 say ""
 
-say "== Control: the services to be blocked are really listening"
-for port in 22 23 8081; do
+say "== Control: the services to be blocked are really running"
+for port in 22 23; do
     record "server -> itself, TCP $port" open "$(probe server "$server_ip" "$port")"
 done
+record "server -> itself, extra web service on 8081" 200 \
+    "$(in_svc server python3 -c "$fetch_code" "http://$server_ip:8081/" | tr -d '\r')"
 say ""
 
 say "== Blocked connections"
-for port in 22 23 8081; do
-    record "client -> server, TCP $port (R6)" timeout "$(probe client "$published_ip" "$port")"
-done
-record "server -> gateway, TCP 22 (R10)" timeout "$(probe server "$gateway_dmz_ip" 22)"
+blocked T1 "client -> server, SSH (TCP 22)" FW-DROP-LAN 'DPT=22 ' \
+    client nc -z -v -w 3 server 22
+blocked T2 "client -> server, Telnet (TCP 23)" FW-DROP-LAN 'DPT=23 ' \
+    client nc -z -v -w 3 server 23
+blocked T3 "client -> server, extra web service (TCP 8081)" FW-DROP-LAN 'DPT=8081 ' \
+    client curl -sS --noproxy '*' --max-time 3 http://server:8081/
+blocked T4 "server -> gateway, TCP 22" FW-DROP-IN 'SRC=10\.10\.2\.10 .*DPT=22 ' \
+    server python3 -c 'import socket,sys; s=socket.socket(); s.settimeout(3); sys.exit("no answer" if s.connect_ex(("10.10.2.254", 22)) else 0)'
 
-ping_result="$(client nmap -sn -n -PE --send-ip "$published_ip" |
-    sed -n 's/.*(\([0-9]*\) hosts* up).*/\1/p')"
-record "client -> server, ICMP echo: hosts answering (R4)" 0 "$ping_result"
+# nmap exits 0 even without an answer, so ICMP is checked by its result.
+start=$(drop_lines | wc -l)
+ping_output="$(client nmap -sn -n -PE --send-ip "$published_ip" | tr -d '\r')"
+sleep 1
+ping_lines="$(drop_lines | tail -n +"$((start + 1))" |
+    grep -F 'FW-DROP-ICMP: ' | grep -F 'PROTO=ICMP')"
+say "--- [T5] client -> server, ICMP echo"
+say "$ping_output"
+record "[T5] hosts answering the ping" 0 \
+    "$(printf '%s\n' "$ping_output" | sed -n 's/.*(\([0-9]*\) hosts* up).*/\1/p')"
+record "[T5] logged with FW-DROP-ICMP" yes "$([[ -n $ping_lines ]] && echo yes || echo no)"
+{
+    echo "=== [T5] client -> server, ICMP echo"
+    echo "${ping_lines:-<no matching log lines>}"
+    echo
+} >>"$blocklog"
 say ""
 
 say "== Port scan from the client"

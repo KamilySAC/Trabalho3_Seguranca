@@ -1,29 +1,54 @@
-Module 4 - firewall tests (2026-12-02 17:25:05)
+Module 4 - firewall tests (2026-12-03 00:12:57)
+
+PASS | block logging daemon (ulogd) running on the gateway | expected: yes | got: yes
 
 == Allowed connections (client -> server)
 PASS | http: public page | expected: 200 | got: 200
 PASS | http: /login form POST | expected: 200 | got: 200
-SKIP | http: /admin (auth/users.env not found)
+PASS | http: /admin without credentials | expected: 401 | got: 401
+PASS | http: /admin with credentials | expected: 200 | got: 200
 PASS | https: public page | expected: 200 | got: 200
 PASS | https: /login form POST | expected: 200 | got: 200
-SKIP | https: /admin (auth/users.env not found)
+PASS | https: /admin without credentials | expected: 401 | got: 401
+PASS | https: /admin with credentials | expected: 200 | got: 200
 
-== Control: the services to be blocked are really listening
+== Control: the services to be blocked are really running
 PASS | server -> itself, TCP 22 | expected: open | got: open
 PASS | server -> itself, TCP 23 | expected: open | got: open
-PASS | server -> itself, TCP 8081 | expected: open | got: open
+PASS | server -> itself, extra web service on 8081 | expected: 200 | got: 200
 
 == Blocked connections
-PASS | client -> server, TCP 22 (R6) | expected: timeout | got: timeout
-PASS | client -> server, TCP 23 (R6) | expected: timeout | got: timeout
-PASS | client -> server, TCP 8081 (R6) | expected: timeout | got: timeout
-PASS | server -> gateway, TCP 22 (R10) | expected: timeout | got: timeout
-PASS | client -> server, ICMP echo: hosts answering (R4) | expected: 0 | got: 0
+--- [T1] client -> server, SSH (TCP 22)
+$ (client) nc -z -v -w 3 server 22
+nc: connect to server (10.10.1.254) port 22 (tcp) timed out: Operation now in progress
+PASS | [T1] connection failed | expected: yes | got: yes
+PASS | [T1] logged with FW-DROP-LAN | expected: yes | got: yes
+--- [T2] client -> server, Telnet (TCP 23)
+$ (client) nc -z -v -w 3 server 23
+nc: connect to server (10.10.1.254) port 23 (tcp) timed out: Operation now in progress
+PASS | [T2] connection failed | expected: yes | got: yes
+PASS | [T2] logged with FW-DROP-LAN | expected: yes | got: yes
+--- [T3] client -> server, extra web service (TCP 8081)
+$ (client) curl -sS --noproxy * --max-time 3 http://server:8081/
+curl: (28) Connection timed out after 3007 milliseconds
+PASS | [T3] connection failed | expected: yes | got: yes
+PASS | [T3] logged with FW-DROP-LAN | expected: yes | got: yes
+--- [T4] server -> gateway, TCP 22
+$ (server) python3 -c import socket,sys; s=socket.socket(); s.settimeout(3); sys.exit("no answer" if s.connect_ex(("10.10.2.254", 22)) else 0)
+no answer
+PASS | [T4] connection failed | expected: yes | got: yes
+PASS | [T4] logged with FW-DROP-IN | expected: yes | got: yes
+--- [T5] client -> server, ICMP echo
+Starting Nmap 7.93 ( https://nmap.org ) at 2026-12-03 03:13 UTC
+Note: Host seems down. If it is really up, but blocking our ping probes, try -Pn
+Nmap done: 1 IP address (0 hosts up) scanned in 2.05 seconds
+PASS | [T5] hosts answering the ping | expected: 0 | got: 0
+PASS | [T5] logged with FW-DROP-ICMP | expected: yes | got: yes
 
 == Port scan from the client
-Starting Nmap 7.93 ( https://nmap.org ) at 2026-12-02 20:25 UTC
+Starting Nmap 7.93 ( https://nmap.org ) at 2026-12-03 03:13 UTC
 Nmap scan report for 10.10.1.254
-Host is up (0.000027s latency).
+Host is up (0.000023s latency).
 
 PORT     STATE    SERVICE
 22/tcp   filtered ssh
@@ -31,9 +56,9 @@ PORT     STATE    SERVICE
 80/tcp   open     http
 443/tcp  open     https
 8081/tcp filtered blackice-icecap
-MAC Address: 9A:04:BC:EB:10:D6 (Unknown)
+MAC Address: 4E:59:A1:2F:E5:87 (Unknown)
 
-Nmap done: 1 IP address (1 host up) scanned in 1.32 seconds
+Nmap done: 1 IP address (1 host up) scanned in 1.31 seconds
 PASS | scan: TCP 22 | expected: filtered | got: filtered
 PASS | scan: TCP 23 | expected: filtered | got: filtered
 PASS | scan: TCP 80 | expected: open | got: open
@@ -41,16 +66,16 @@ PASS | scan: TCP 443 | expected: open | got: open
 PASS | scan: TCP 8081 | expected: filtered | got: filtered
 
 == Traffic of a blocked connection (client -> server, TCP 23)
-20:25:28.044502 eth1  In  IP 10.10.1.10.47554 > 10.10.1.254.23: Flags [S], seq 348996323, win 64240, options [mss 1460,sackOK,TS val 3944020755 ecr 0,nop,wscale 7], length 0
-20:25:29.072887 eth1  In  IP 10.10.1.10.47554 > 10.10.1.254.23: Flags [S], seq 348996323, win 64240, options [mss 1460,sackOK,TS val 3944021783 ecr 0,nop,wscale 7], length 0
-20:25:30.095297 eth1  In  IP 10.10.1.10.47554 > 10.10.1.254.23: Flags [S], seq 348996323, win 64240, options [mss 1460,sackOK,TS val 3944022805 ecr 0,nop,wscale 7], length 0
+03:13:26.346979 eth1  In  IP 10.10.1.10.59030 > 10.10.1.254.23: Flags [S], seq 3940592134, win 64240, options [mss 1460,sackOK,TS val 2366173730 ecr 0,nop,wscale 7], length 0
+03:13:27.393581 eth1  In  IP 10.10.1.10.59030 > 10.10.1.254.23: Flags [S], seq 3940592134, win 64240, options [mss 1460,sackOK,TS val 2366174776 ecr 0,nop,wscale 7], length 0
+03:13:28.416580 eth1  In  IP 10.10.1.10.59030 > 10.10.1.254.23: Flags [S], seq 3940592134, win 64240, options [mss 1460,sackOK,TS val 2366175799 ecr 0,nop,wscale 7], length 0
 PASS | packets entered the gateway | expected: yes | got: yes
 PASS | packets forwarded to the DMZ | expected: 0 | got: 0
 
 == Rule counters (packets before -> after)
-R2: 0 -> 3
+R2: 0 -> 5
 PASS | R2 counted packets | expected: yes | got: yes
-R3: 0 -> 3
+R3: 0 -> 5
 PASS | R3 counted packets | expected: yes | got: yes
 R4: 0 -> 2
 PASS | R4 counted packets | expected: yes | got: yes
@@ -59,4 +84,4 @@ PASS | R6 counted packets | expected: yes | got: yes
 R10: 0 -> 3
 PASS | R10 counted packets | expected: yes | got: yes
 
-Summary: 24 passed, 0 failed
+Summary: 34 passed, 0 failed
