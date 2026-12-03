@@ -77,12 +77,34 @@ Em consequência, a LAN não se comunica com o próprio gateway pelo endereço
 `10.10.1.254`. A R10 vale para o tráfego destinado ao gateway que não é
 traduzido, como o originado no servidor para `10.10.2.254`.
 
+## Registro dos bloqueios
+
+R4, R5, R6, R7 e R10 enviam cada pacote descartado ao grupo NFLOG 1. O `ulogd2`,
+configurado em `firewall/ulogd.conf` e iniciado por `firewall/firewall.sh`,
+grava uma linha por pacote em `/var/log/firewall-drops.log`, no gateway.
+
+| Regra | Prefixo no log |
+| --- | --- |
+| R4 | `FW-DROP-ICMP:` |
+| R5 | `FW-DROP-DMZ:` |
+| R6 | `FW-DROP-LAN:` |
+| R7 | `FW-DROP:` |
+| R10 | `FW-DROP-IN:` |
+
+Para consultar:
+
+```sh
+docker compose -f docker-compose.yaml exec gateway cat /var/log/firewall-drops.log
+```
+
+O arquivo é perdido quando o container é removido.
+
 ## Verificação
 
 `scripts/test_firewall.sh` testa as conexões permitidas e bloqueadas e grava as
-evidências em `evidencias/modulo4/`. O bloqueio é comprovado pelos contadores
-das regras e pela captura de um pacote que entra no gateway e não é encaminhado.
-Os prefixos de `log` das regras podem não aparecer nos logs dos containers.
+evidências em `evidencias/modulo4/`. O bloqueio é comprovado pelas linhas de log
+de cada teste, pelos contadores das regras e pela captura de um pacote que entra
+no gateway e não é encaminhado.
 
 ## Limitações
 
@@ -94,7 +116,8 @@ Os prefixos de `log` das regras podem não aparecer nos logs dos containers.
   gateway; o caminho testado é o do endereço publicado.
 - A filtragem usa endereços IP e portas; não inspeciona o conteúdo da aplicação
   nem impede ataques que usem as portas permitidas.
-- Não há limitação de taxa para as conexões em 80 e 443.
+- Não há limitação de taxa para as conexões em 80 e 443 nem para os registros de
+  bloqueio.
 - Tráfego entre máquinas da mesma rede não passa pelo gateway e não é filtrado.
 - Endereços de origem podem ser falsificados dentro da própria sub-rede; as
   regras não autenticam o cliente.

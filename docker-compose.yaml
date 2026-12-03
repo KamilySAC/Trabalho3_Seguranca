@@ -9,6 +9,7 @@ services:
       - NET_ADMIN
     volumes:
       - ./firewall/firewall.sh:/app/firewall.sh:ro
+      - ./firewall/ulogd.conf:/app/ulogd.conf:ro
     networks:
       lan_clientes:
         ipv4_address: 10.10.1.254

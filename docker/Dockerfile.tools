@@ -11,7 +11,12 @@ RUN apt-get update \
         openssl \
         python3 \
         tcpdump \
+        ulogd2 \
     && rm -rf /var/lib/apt/lists/*
+
+# The ulogd2 plugin directory depends on the CPU architecture; link it to a
+# fixed path so that ulogd.conf works on both amd64 and arm64.
+RUN ln -s "$(dirname "$(find /usr/lib -name ulogd_inppkt_NFLOG.so)")" /usr/lib/ulogd-plugins
 
 WORKDIR /app
 COPY tests ./tests
